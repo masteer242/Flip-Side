@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Flip Side</title>
+<meta name="claude:search" content="Flip Side is a first-person 3D house flipping simulator. Players buy run-down houses, throw rubbish in the skip, power wash paths, trim hedges, mow lawns, roll paint onto walls, rewire sockets, change bulbs, fix pipes, lay floors and furnish rooms, hire staff who walk round doing jobs, then haggle with buyers and move up the property ladder. There are house auctions, neighbours' bets, hidden treasure, a football goal, weather and trophies. Bright low-poly street with navy, white and green panels; a cosy renovation and tycoon game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Outfit:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--navy:#0b1f4d;--deep:#071433;--line:#28407c;--ink:#f4f7fd;--soft:#b9c6e4;--green:#5fdc86;--red:#ff4d6a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:16px/1.45 Outfit,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:#1b3576;cursor:pointer;font-weight:600}
+button:hover{background:#26468f}button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button.go{background:var(--green);color:#04210e}button.go:hover{background:#7fe9a0}button.bad{background:#7c1f38}button:disabled{opacity:.42;cursor:not-allowed}
+input[type=range]{width:100%;accent-color:var(--green);min-height:32px}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}h2{font:400 26px/1.1 "Bowlby One",sans-serif}h3{font-size:18px;line-height:1.2}
+.soft{color:var(--soft)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}.num{font-variant-numeric:tabular-nums}
+kbd{font:700 14px Outfit,sans-serif;background:#fff;color:var(--navy);border-radius:5px;padding:1px 7px;margin-right:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the house"></canvas>
+
+<style>
+#title{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;padding:20px max(5vw,20px);overflow:auto;background:linear-gradient(90deg,#071433f0 0,#071433d0 min(440px,65%),#07143300 min(800px,125%))}
+#title>div{width:min(420px,100%);display:grid;gap:18px}
+#title h1{font:400 clamp(52px,10vw,92px)/.9 "Bowlby One",sans-serif;color:#fff}
+#title button.go{font-size:19px;min-height:56px}
+</style>
+<section id="title"><div>
+  <h1>Flip Side</h1>
+  <p>Buy a wreck. Wash it, wire it, paint it, trim it. Sell it for more than you paid, then buy a bigger wreck.</p>
+  <button class="go" id="play" disabled>Loading the street…</button>
+  <button id="fresh" hidden>Start again from scratch</button>
+  <p class="soft" id="titleNote">Best with a mouse and keyboard. Sound on.</p>
+</div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#stats{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 28px)}
+#stats>div{background:#071433e0;border-radius:12px;padding:6px 14px;font-size:14px;color:var(--soft);line-height:1.2}#stats b{display:block;font-size:22px;color:#fff}#stats #cash b{color:var(--green)}
+#jobs{position:absolute;left:14px;top:82px;width:min(270px,calc(100% - 28px));background:#071433e0;border-radius:12px;padding:10px 14px;display:grid;gap:3px;font-size:15px}
+#jobs h3{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}#jobs p{display:flex;justify-content:space-between;gap:10px}#jobs p.ok{color:var(--green)}
+#tip{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);color:#fff;display:block!important}
+#feed{position:absolute;right:14px;top:14px;width:min(320px,46vw);display:grid;gap:6px;justify-items:end}
+#feed div{background:#071433e0;border-radius:10px;padding:6px 12px;font-size:15px;animation:in .2s}#feed .good{background:#125c2ee8}#feed .bad{background:#7c1f38ee}@keyframes in{from{opacity:0;transform:translateX(20px)}}
+#dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0b1f4d}
+#dot.cur{width:22px;height:22px;margin:-11px;background:#fff3;border:3px solid #fff}#dot.cur.dn{background:var(--green)}
+#prompt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);background:#071433e8;border-radius:10px;padding:7px 14px;text-align:center;width:max-content;max-width:min(440px,86vw);font-weight:600}
+#bar{position:absolute;left:50%;top:calc(50% - 64px);width:190px;margin-left:-95px;text-align:center;font-weight:700;text-shadow:0 1px 4px #000a}#bar i{display:block;height:9px;border-radius:5px;background:#071433c0;overflow:hidden;margin-top:3px}#bar i b{display:block;height:100%;background:var(--green)}
+#big{position:absolute;left:0;right:0;top:29%;text-align:center;font:400 clamp(30px,6vw,58px)/1 "Bowlby One",sans-serif;color:#fff;text-shadow:0 4px 0 var(--navy),0 6px 24px #0008;opacity:0}
+#big.show{animation:pop 1.7s ease-out}@keyframes pop{0%{opacity:0;transform:scale(.5)}12%{opacity:1;transform:scale(1.1)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+#streak{border:2px solid var(--green)}#streak i{display:block;height:4px;border-radius:2px;background:#28407c;overflow:hidden}#streak s{display:block;height:100%;background:var(--green)}
+#bet{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(380px,calc(100% - 28px));background:#0b1f4df2;border:2px solid var(--green);border-radius:14px;padding:12px 16px;display:grid;gap:7px;text-align:center}#bet button{pointer-events:auto;flex:1}#bet i{display:block;height:7px;border-radius:4px;background:#28407c;overflow:hidden}#bet i b{display:block;height:100%;background:var(--green)}
+@media(min-width:761px) and (max-width:1320px){#bet{top:82px}}
+#gauge{position:absolute;left:50%;bottom:82px;width:min(380px,80vw);transform:translateX(-50%);background:#071433e8;border-radius:12px;padding:12px 16px;display:grid;gap:8px;text-align:center;font-weight:600}
+#gauge i{position:relative;display:block;height:18px;border-radius:9px;background:#28407c;overflow:hidden}#gauge i s{position:absolute;top:0;bottom:0;background:var(--green)}#gauge i b{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff}
+#sw{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:flex;gap:5px;background:#071433e0;border-radius:12px;padding:7px 9px;align-items:center;max-width:calc(100% - 20px);overflow:auto}
+#sw button{pointer-events:auto;flex:none;width:28px;min-height:28px;height:28px;padding:0;border-radius:7px;background:var(--c);background-size:cover;border:2px solid #ffffff40}#sw button.on{border-color:#fff;transform:scale(1.22);margin:0 4px}#sw span{white-space:nowrap;font-size:14px;font-weight:600;margin-left:6px;min-width:76px}
+#tools{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px}
+#tools button{pointer-events:auto;background:#071433e0;min-width:76px;padding:7px 8px;font-size:14px;line-height:1.25;border:3px solid transparent}#tools button span{display:block;color:var(--soft);font-size:13px}#tools button.on{border-color:#fff;background:#1b3576}
+#hint{position:absolute;right:14px;bottom:88px;font-size:14px;text-align:right;background:#071433c4;border-radius:10px;padding:8px 12px;display:grid;gap:5px}
+#pause{position:absolute;left:50%;top:32%;transform:translateX(-50%);pointer-events:auto;background:#fff;color:var(--navy);font-size:18px}#pause:hover{background:#dfe8f5}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#wet{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 30% 40%,#bfe6ff88,#4aa8e066 60%,#1d6fb088)}
+#stats>div,#jobs,#tools button,#feed div,#prompt,#sw{box-shadow:0 0 0 1px #ffffff26}
+.lean #tools,.lean #jobs,.lean #hint,.lean #sw,.lean #bar{display:none!important}.lean #prompt{top:auto;bottom:34px;max-width:min(640px,92vw)}
+#touch{position:absolute;inset:0;display:none}.touch #touch{display:block}.touch #hint{display:none}
+#stick{position:absolute;left:18px;bottom:150px;width:120px;height:120px;border-radius:50%;background:#07143388;border:2px solid #fff6;pointer-events:auto;touch-action:none}#stick b{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff}
+#tb{position:absolute;right:14px;bottom:150px;display:grid;grid-template-columns:72px 72px;gap:10px}#tb button{pointer-events:auto;height:64px;padding:4px;background:#071433d0;touch-action:none}
+@media(max-width:1080px){#hint{display:none}}
+@media(max-width:760px){#tools{left:8px;right:8px;transform:none;overflow:auto;pointer-events:auto}#tools button{min-width:66px;flex:none}#jobs{font-size:13px;width:200px;top:74px}#stats b{font-size:17px}#bet{top:auto;bottom:350px}#feed{top:320px;width:56vw}#feed div{font-size:13px}#big{top:34%}}
+</style>
+<div id="hud" hidden>
+  <div id="stats" class="num"><div id="cash">Cash<b></b></div><div id="worth">House value<b></b></div><div id="pct">Finished<b></b></div><div id="streak" hidden>Streak<b></b><i><s></s></i></div></div>
+  <div id="bet" hidden></div>
+  <div id="jobs"></div><div id="feed" aria-live="polite"></div>
+  <div id="big"></div><div id="bar" hidden><span></span><i><b></b></i></div>
+  <div id="dot"></div><div id="prompt" hidden></div>
+  <div id="gauge" hidden><span></span><i><s></s><b></b></i></div>
+  <div id="sw" hidden></div><div id="tools"></div>
+  <div id="hint"><div>Tablet <kbd>Tab</kbd></div><div>Show jobs left <kbd>Q</kbd></div><div>Right tool <kbd>F</kbd></div><div>Colours <kbd>Scroll</kbd></div></div>
+  <button id="pause" hidden>Click to carry on</button>
+  <div id="touch"><div id="stick"><b></b></div><div id="tb"><button data-k="use">Use</button><button data-k="fire">Work</button><button data-k="grab">Right tool</button><button data-k="tab">Tablet</button><button data-k="turn">Turn</button><button data-k="back">Back</button></div></div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;display:grid;place-items:center;background:#07143399;padding:14px}
+#panel{width:min(940px,100%);max-height:100%;overflow:auto;background:var(--navy);border-radius:18px;box-shadow:0 24px 70px #000a;border:2px solid var(--line)}
+#panel header{display:flex;gap:12px;align-items:center;padding:16px 20px;position:sticky;top:0;background:var(--navy);z-index:2}
+#panel .in{padding:0 20px 20px;display:grid;gap:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 14px}.tabs button.on{background:#fff;color:var(--navy)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px}.card{background:var(--deep);border-radius:12px;padding:14px;display:grid;gap:8px;align-content:start}.card>button{align-self:end}
+.card svg{width:100%;height:auto;border-radius:8px;display:block}.price{font:400 24px/1 "Bowlby One",sans-serif;color:var(--green)}
+.small{grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr))}
+.big{font:400 44px/1 "Bowlby One",sans-serif;color:var(--green)}.big.neg{color:var(--red)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ba figure{margin:0;position:relative}.ba img{width:100%;border-radius:10px;display:block}.ba figcaption{position:absolute;left:10px;top:10px;background:#071433e0;border-radius:8px;padding:3px 10px;font-weight:700}
+.led{display:grid;gap:4px}.led p{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+.mood{height:8px;border-radius:4px;background:#28407c;overflow:hidden}.mood b{display:block;height:100%;background:var(--green)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px}.two>div{display:grid;gap:8px;align-content:start}
+.keys p{display:flex;gap:10px}.keys kbd{min-width:64px;text-align:center;flex:none;align-self:start}
+</style>
+<div id="modal" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
+<div id="wet"></div><div id="flash"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{ /* the whole game */
+if(!window.THREE)document.getElementById("play").textContent="Could not load the 3D library. Check your connection and reload.";else{

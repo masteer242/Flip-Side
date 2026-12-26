@@ -1,0 +1,6 @@
+{
+  // Cloudflare Workers config for Flip Side: one static page, no server code.
+  "name": "flip-side",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./public" }
+}
