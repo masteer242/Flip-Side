@@ -8,8 +8,8 @@ const under=(list)=>{const h=curRay().intersectObjects(list.filter(m=>m.visible)
 function gauge(text,v,lo,hi){const g=$('gauge');g.hidden=false;g.firstElementChild.textContent=text;const s=g.querySelector('s'),b=g.querySelector('b');s.style.left=lo*100+'%';s.style.width=(hi-lo)*100+'%';b.style.left=clamp(v,0,1)*100+'%';}
 function twister(){let last=null,acc=0;return()=>{ // turns made this frame, clockwise positive
   const a=Math.atan2(cur.y,cur.x*cam.aspect),r=Math.hypot(cur.y,cur.x*cam.aspect);if(!cur.down||r<.05){last=null;return 0;}let d=0;if(last!==null){d=last-a;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;}last=a;return d/(2*Math.PI);};}
-const std=(c,x={})=>new T.MeshLambertMaterial({color:c,...x});
-function zap(msg,p){award('zap');sfx.zap();flash('#dff3ff');shake=.5;pay(40);say(msg,'bad');burst(p,24,['#fff7a8','#ffffff','#8fd0ff'],3,.03,.5,6);ui.dirty=1;}
+const std=(c,x={})=>lmat({color:c,...x});
+function zap(msg,p){award('zap');sfx.zap();flash('#dff3ff');shake=.5;pay(40);say(msg,'bad');fxSpark(p,70,3.4);ui.dirty=1;}
 
 const stripes=()=>texOf(mkCanvas(32,32,x=>{x.fillStyle='#3da544';x.fillRect(0,0,32,32);x.fillStyle='#ffe14d';x.fillRect(0,0,32,11);}),1);
 const WIRE=[['L','Live','#8a4b22'],['N','Neutral','#2f6fe0'],['E','Earth','#3da544']];
@@ -20,7 +20,7 @@ function mkSocket(q,i){const w=G.wallPt(q[0],q[1],q[2]),y=q[3]||.45,o=new T.Grou
   const scr=[-1,1].map(s=>{const g=new Geo();g.rod(0,0,0,.011,.012,'#aeb7c2',1.57,0);g.box(0,-.002,.0065,.017,.004,.002,'#39424f');const m=g.mesh();m.position.set(s*.1,0,.026);const h=new T.Mesh(new T.PlaneGeometry(.06,.07),HITM);h.position.z=.012;m.add(h);h.userData.k=m;m.userData.p=0;o.add(m);return m;});
   o.add(old,nu,back);const hb=hitBox(o,.3,.22,.06,0);G.add(o,1);
   const j=G.job('k'+i,R.n,'sock',()=>j.stage?j.stage/3:0,{o});j.stage=0;
-  const mats=WIRE.map(([,,c],k)=>k===2?new T.MeshLambertMaterial({map:stripes()}):std(c));mats[2].map&&mats[2].map.repeat.set(8,1);
+  const mats=WIRE.map(([,,c],k)=>k===2?lmat({map:stripes()}):std(c));mats[2].map&&mats[2].map.repeat.set(8,1);
   let wires=null,drag=null;
   const draw=v=>{v.m&&(v.m.geometry.dispose(),o.remove(v.m));const s=new T.Vector3(v.x,-.062,.008),e=v.e,m=s.clone().lerp(e,.5);m.z+=.05;m.x+=(v.x-e.x)*.3;v.m=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(s,m,e),14,.0062,7),mats[v.c]);o.add(v.m);v.tip.position.copy(e);};
   const mkWires=()=>{const ord=[[1,2,0],[2,0,1],[1,0,2],[2,1,0]][(i+G.L.seed)%4];wires=ord.map((c,k)=>{const v={c,x:(k-1)*.064,ok:0,e:new T.Vector3((k-1)*.064+rnd(-.012,.012),-.018,.05)};const g=new Geo();g.sph(0,0,0,.009,'#e59a5c');const t=g.mesh();const h=new T.Mesh(new T.PlaneGeometry(.05,.06),HITM);h.userData.v=v;t.add(h);v.hit=h;v.tip=t;o.add(t);draw(v);return v;});};
@@ -28,13 +28,13 @@ function mkSocket(q,i){const w=G.wallPt(q[0],q[1],q[2]),y=q[3]||.45,o=new T.Grou
   act(hb,()=>j.done?'New socket. Lovely.':'Repair the socket',()=>{if(j.done)return;if(G.power){zap(`ZAP! Switch the power off first: fuse box, ${G.fuseR}. £40 on plasters.`,{x:w.x+w.n[0]*.1,y,z:w.z+w.n[1]*.1});return;}
     lean(o,w.n,.48,38,{update(dt){const say2=t=>prompt2(t);
       if(j.stage===0||j.stage===2){const back2=j.stage===2;say2(back2?'Hold click on each screw to fasten the new socket':'Hold click on each screw to undo it');
-        if(cur.down){const u=under(scr.map(s=>s.children[0]));if(u){const m=u.userData.k,p0=m.userData.p;if(p0<1){m.userData.p=Math.min(1,p0+dt*1.7);m.rotation.z+=(back2?-1:1)*dt*14;m.position.z=.026+(back2?1-m.userData.p:m.userData.p)*.03;if((p0*9|0)!==(m.userData.p*9|0))sfx.turn(m.userData.p);if(m.userData.p>=1){sfx.click();if(!back2)m.visible=false;}}}}
-        if(scr.every(s=>s.userData.p>=1)){if(!back2){j.stage=1;old.visible=false;back.visible=true;sfx.clunk();burst({x:w.x+w.n[0]*.05,y,z:w.z+w.n[1]*.05},8,['#d8cba9','#8b7d5e'],.8,.02,.8,7);mkWires();}else{leave();sfx.zap&&tone(1500,.1);jobDone(j,{x:w.x+w.n[0]*.2,y,z:w.z+w.n[1]*.2});if(G.jobs.filter(z=>z.kind==='sock').every(z=>z.done))say('That was the last socket. Switch the power back on.');}}}
+        if(cur.down){const u=under(scr.map(s=>s.children[0]));if(u){const m=u.userData.k,p0=m.userData.p;if(p0<1){m.userData.p=Math.min(1,p0+dt*1.7);m.rotation.z+=(back2?-1:1)*dt*14;m.position.z=.026+(back2?1-m.userData.p:m.userData.p)*.03;if((p0*9|0)!==(m.userData.p*9|0))sfx.turn(m.userData.p,'ratchet');if(m.userData.p>=1){foley('screwout',{v:.4});if(!back2)m.visible=false;}}}}
+        if(scr.every(s=>s.userData.p>=1)){if(!back2){j.stage=1;old.visible=false;back.visible=true;foley('put',{v:.3});burst({x:w.x+w.n[0]*.05,y,z:w.z+w.n[1]*.05},8,['#d8cba9','#8b7d5e'],.8,.02,.8,7);mkWires();}else{leave();sfx.zap&&tone(1500,.1);jobDone(j,{x:w.x+w.n[0]*.2,y,z:w.z+w.n[1]*.2});if(G.jobs.filter(z=>z.kind==='sock').every(z=>z.done))say('That was the last socket. Switch the power back on.');}}}
       else{say2(drag?`${WIRE[drag.c][1]} goes to ${WIRE[drag.c][0]}`:'Drag each wire to its terminal: brown L, blue N, green and yellow E');
         if(cur.down&&!drag){const h=under(wires.filter(v=>!v.ok).map(v=>v.hit));if(h){drag=h.userData.v;sfx.click();}}
         if(drag){if(cur.down){const p=plane(o,.045);drag.e.set(clamp(p.x,-.14,.14),clamp(p.y,-.08,.08),.045);draw(drag);}
-          else{const k=[0,1,2].find(k=>Math.hypot(drag.e.x-(k-1)*.064,drag.e.y-.034)<.026);if(k===drag.c){drag.ok=1;drag.e.set((k-1)*.064,.034,.03);draw(drag);sfx.tile();tone(700+k*200,.12);}
-            else{if(k!==undefined){sfx.no();say('Wrong terminal. Match the colours.','bad');burst({x:w.x+w.n[0]*.05,y,z:w.z+w.n[1]*.05},6,['#fff7a8'],1,.012,.3,5);}drag.e.set(drag.x,-.018,.05);draw(drag);}drag=null;}}
+          else{const k=[0,1,2].find(k=>Math.hypot(drag.e.x-(k-1)*.064,drag.e.y-.034)<.026);if(k===drag.c){drag.ok=1;drag.e.set((k-1)*.064,.034,.03);draw(drag);foley('splice',{v:.6});tone(700+k*200,.12,'sine',.08);fxSpark({x:w.x+w.n[0]*.05,y:y+.03,z:w.z+w.n[1]*.05},4,.5);}
+            else{if(k!==undefined){sfx.no();say('Wrong terminal. Match the colours.','bad');fxSpark({x:w.x+w.n[0]*.05,y:y+.03,z:w.z+w.n[1]*.05},30,1.7);foley('zap',{v:.4,r:1.3});}drag.e.set(drag.x,-.018,.05);draw(drag);}drag=null;}}
         if(wires.every(v=>v.ok)){j.stage=2;back.visible=false;setTimeout(()=>{wires.forEach(v=>{o.remove(v.m,v.tip);});},0);nu.visible=true;scr.forEach(s=>{s.visible=true;s.userData.p=0;s.position.z=.056;});sfx.clunk();}}},
       end(){drag=null;if(j.stage===1&&wires){wires.forEach(v=>o.remove(v.m,v.tip));mkWires();}}});});}
 
@@ -43,10 +43,10 @@ function mkLeak(q,i){const w=G.wallPt(q[0],q[1],q[2]),y=.7,o=new T.Group(),R=G.r
   const n=new Geo();n.add(cylBase(6),0,0,0,.062,.045,.062,'#d9b04c',1.57);n.add(cylBase(16),0,0,.026,.034,.012,.034,'#b98d2f',1.57);const nut=n.mesh();nut.position.z=.14;o.add(nut);const ar=new T.Mesh(new T.RingGeometry(.085,.1,32,1,.4,4.6),new T.MeshBasicMaterial({color:'#5fdc86',side:T.DoubleSide}));ar.position.z=.17;ar.visible=false;o.add(ar);
   const hb=hitBox(o,.34,.5,.24,0);G.hit.push(hb);const j=G.job('l'+i,R.n,'leak',()=>0,{o});j.p=.12;const pt={x:w.x+w.n[0]*.16,y,z:w.z+w.n[1]*.16,n:w.n};G.leaks.push({j,pt});const tw=twister();
   act(hb,()=>j.done?'Dry as a bone':'Tighten the leaking joint',()=>{if(j.done)return;if(G.water){soak(`Soaked! Shut the water off first: stopcock, ${G.stopR}.`,pt);return;}ar.visible=true;let still=0;
-    lean(o,w.n,.62,40,{update(dt){const d=tw();prompt2('Hold click and circle the mouse clockwise. Let go in the green');if(d){const s=j.p*14|0;j.p=clamp(j.p+d*.2,0,1);nut.rotation.z-=d*6.283;if((j.p*14|0)!==s)sfx.turn(j.p);still=0;if(j.p>=.985){j.p=.35;sfx.clunk();shake=.2;say('Too tight! The thread slipped. Try again.','bad');}}
+    lean(o,w.n,.62,40,{update(dt){const d=tw();prompt2('Hold click and circle the mouse clockwise. Let go in the green');if(d){const s=j.p*14|0;j.p=clamp(j.p+d*.2,0,1);nut.rotation.z-=d*6.283;if((j.p*14|0)!==s)sfx.turn(j.p,'spanner');still=0;if(j.p>=.985){j.p=.35;sfx.clunk();shake=.2;say('Too tight! The thread slipped. Try again.','bad');}}
       gauge('Pressure',j.p,.72,.9);if(!cur.down&&j.p>.72&&j.p<.9){still+=dt;if(still>.25){leave();jobDone(j,pt);if(wetDone())say('No more leaks. Turn the water back on.');}}},end(){ar.visible=false;}});});}
 const wetDone=()=>G.jobs.filter(z=>z.kind==='leak'||z.kind==='pipe').every(z=>z.done);
-function soak(m,p){sfx.water();wet=1;shake=.3;say(m,'bad');burst(p,40,['#bfe6ff','#7cc4ee','#ffffff'],3,.035,.7,8);}
+function soak(m,p){sfx.water();wet=1;shake=.3;say(m,'bad');for(let i=0;i<9;i++)fxSpray(p,{x:p.n?p.n[0]:0,y:.4,z:p.n?p.n[1]:0},0,1.4);}
 
 function mkPipes(q,i,r){const w=G.wallPt(q[0],q[1],q[2]),y=1.25,o=new T.Group(),R=G.rooms[q[0]],NX=4,NY=3,C=.17,X0=-(NX-1)*C/2,Y0=(NY-1)*C/2;o.position.set(w.x,y,w.z);o.rotation.y=w.ry;
   const b=new Geo();b.box(0,-.31,.004,.78,.62,.008,'#3a3227');for(let k=0;k<6;k++)b.box(-.33+k*.13,-.3,.009,.012,.6,.004,'#5b4c38');for(const s of[-1,1]){b.box(s*.4,-.33,.02,.03,.66,.04,'#e9edf2');b.box(0,s*.315-.015,.02,.8,.03,.04,'#e9edf2');}
@@ -61,7 +61,7 @@ function mkPipes(q,i,r){const w=G.wallPt(q[0],q[1],q[2]),y=1.25,o=new T.Group(),
   for(const [k,n] of Object.entries(need)){} if(flow()){const c=at(0,ri);c.rot=(c.rot+1)%4;c.a=c.rot;c.m.rotation.z=-c.rot*Math.PI/2;flow();}
   j.fix=()=>{for(const [k,n] of Object.entries(need)){const [x,yy]=k.split(',').map(Number),c=at(x,yy);for(let t=0;t<4;t++){c.rot=t;if(open(c).slice().sort().join()===n.slice().sort().join())break;}c.a=c.rot;c.m.rotation.z=-c.rot*Math.PI/2;}flow();};j.cells=cells;j.turn=c=>{c.rot=(c.rot+1)%4;return flow();};
   let was=false,won=0;act(hb,()=>j.done?'Pipework like clockwork':'Reconnect the pipes',()=>{if(j.done)return;if(G.water){soak(`Soaked! Shut the water off first: stopcock, ${G.stopR}.`,pt);return;}won=0;was=true;
-    lean(o,w.n,.98,44,{update(dt){prompt2(won?'Water’s through!':'Click pipes to turn them. Link the blue inlet to the brass outlet');if(!won&&cur.down&&!was){const h=under(cells.map(c=>c.hp));if(h){const c=h.userData.c;c.a++;sfx.turn(.5);if(j.turn(c)){won=.01;sfx.water();}}}was=cur.down;
+    lean(o,w.n,.98,44,{update(dt){prompt2(won?'Water’s through!':'Click pipes to turn them. Link the blue inlet to the brass outlet');if(!won&&cur.down&&!was){const h=under(cells.map(c=>c.hp));if(h){const c=h.userData.c;c.a++;sfx.turn(.5,'pipe');if(j.turn(c)){won=.01;sfx.water();}}}was=cur.down;
       for(const c of cells){const t=-c.a*Math.PI/2;c.m.rotation.z=lerp(c.m.rotation.z,t,1-Math.exp(-dt*18));}if(won&&(won+=dt)>.9){leave();for(const c of cells)c.m.rotation.z=-c.a*Math.PI/2;jobDone(j,pt);if(wetDone())say('No more leaks. Turn the water back on.');}}});});}
 
 function mkBulb(R,bad){const o=new T.Group(),b=new Geo(),x=(R.x0+R.x1)/2,z=(R.z0+R.z1)/2;o.position.set(x,2.12,z);b.cyl(0,.12,0,.008,.46,INK);b.cyl(0,.08,0,.022,.06,'#e9edf2');b.cyl(0,.13,0,.15,.13,'#22345f',.35,20);const bm=b.mesh();bm.castShadow=false;o.add(bm);
@@ -72,9 +72,9 @@ function mkBulb(R,bad){const o=new T.Group(),b=new Geo(),x=(R.x0+R.x1)/2,z=(R.z0
   act(hb,()=>j.done?'':'Change the blown bulb',()=>{if(j.done)return;if(G.power){zap(`ZAP! Switch the power off first: fuse box, ${G.fuseR}. £40 on plasters.`,{x,y:2.1,z});return;}
     const d=Math.hypot(P.x-x,P.z-z),n=d>.05?[(P.x-x)/d,(P.z-z)/d]:[0,1];let drop=0;arw.visible=true;arw.rotation.y=Math.atan2(n[0],n[1]);lean(o,n,.62,40,{drag:0,update(dt){const m=this.drag;this.drag=0;if(drop>0){drop-=dt;prompt2('Old one out. Here comes the new bulb');R.glow.visible=drop<.35;R.glow.position.y=-.075-Math.max(0,drop)*.5;if(drop<=0){R.glow.visible=true;p=0;}return;}
       const good=cur.down?Math.max(0,st?m:-m):0;prompt2(st?'Hold click and swipe right to screw the new bulb in':'Hold click and swipe left to unscrew the old bulb');
-      if(good){const a=p*10|0;p=clamp(p+good/650,0,1);if((p*10|0)!==a)sfx.turn(p);R.glow.rotation.y+=(st?1:-1)*good*.016;}
+      if(good){const a=p*10|0;p=clamp(p+good/650,0,1);if((p*10|0)!==a)sfx.turn(p,'bulbturn');R.glow.rotation.y+=(st?1:-1)*good*.016;}
       arw.position.set(n[1]*0,-.105,0).addScaledVector(new T.Vector3(n[0],0,n[1]),.08);arw.scale.x=st?1:-1;arw.children[0].position.x=calm?0:((clock*.8)%1-.5)*.07;rest();gauge(st?'Screwing in':'Unscrewing',p,.97,1);
-      if(p>=1){if(!st){st=1;p=0;drop=.75;sfx.click();setTimeout(()=>sfx.smash(),350);burst({x,y:2.0,z},12,['#dfe8ee','#8d8a80'],.6,.02,.7,8);R.glow.material.color.set('#e6e2d4');}else{leave();j.fix();sfx.click();jobDone(j,{x,y:2,z});if(!G.power)say('New bulb in. It lights up when the power is back on.');}}},end(){arw.visible=false;R.glow.visible=true;rest();}});});}
+      if(p>=1){if(!st){st=1;p=0;drop=.75;sfx.click();setTimeout(()=>foley('glass',{v:.5}),350);burst({x,y:2.0,z},12,['#dfe8ee','#8d8a80'],.6,.02,.7,8);R.glow.material.color.set('#e6e2d4');}else{leave();j.fix();sfx.click();jobDone(j,{x,y:2,z});if(!G.power)say('New bulb in. It lights up when the power is back on.');}}},end(){arw.visible=false;R.glow.visible=true;rest();}});});}
 
 /* ---------- Furniture ---------- */
 function furnGeo(k){const g=new Geo(),[,,w,d,h]=FURN[k],N='#1d3a7a',N2='#2a4d99',WD='#b98852',WD2='#a37443',W='#f4f6fa';const legs=(y,c=INK)=>{for(const a of[-1,1])for(const b of[-1,1])g.box(a*(w/2-.07),0,b*(d/2-.07),.05,y,.05,c);};switch(k){
@@ -96,9 +96,9 @@ function furnGeo(k){const g=new Geo(),[,,w,d,h]=FURN[k],N='#1d3a7a',N2='#2a4d99'
   case'gset':g.cyl(0,.7,0,.55,.04,W,1,24);g.cyl(0,0,0,.04,.7,INK);g.cyl(0,0,0,.28,.03,INK);for(let i=0;i<4;i++){const a=i*1.5708+.785;g.cyl(Math.cos(a)*.72,.42,Math.sin(a)*.72,.2,.05,N);g.cyl(Math.cos(a)*.72,0,Math.sin(a)*.72,.03,.42,INK);}break;}return g;}
 const fbox=(k,x,z,r,m=0)=>{const [w,d]=rot2(FURN[k][2],FURN[k][3],r);return{x0:x-w/2+m,x1:x+w/2-m,z0:z-d/2+m,z1:z+d/2-m};};
 const fits=(k,x,z,r)=>{const b=fbox(k,x,z,r,.03);if(Math.abs(x)>G.PX-.3||z>GF-.3||z<-G.D-GB+1)return false;if(k==='rug')return!!roomAt(x,z);return!G.solids.some(s=>s.on&&!s.rug&&b.x0<s.x1&&b.x1>s.x0&&b.z0<s.z1&&b.z1>s.z0)&&!G.junk.some(j=>j.st==='rest'&&j.x>b.x0-.1&&j.x<b.x1+.1&&j.z>b.z0-.1&&j.z<b.z1+.1);};
-function placeFurn(k,x,z,r){const m=furnGeo(k).mesh(),b=fbox(k,x,z,r),f={k,x,z,r,m};m.position.set(x,0,z);m.rotation.y=-r*Math.PI/2;f.s=k==='rug'?null:G.solid(b.x0,b.x1,b.z0,b.z1,FURN[k][4]);act(m,()=>`Move the ${FURN[k][0].toLowerCase()} (X to sell back)`,()=>{lift(f);startPlace(k,1);},{furn:f});G.add(m,1);G.furn.push(f);if(renderer)renderer.shadowMap.needsUpdate=true;return f;}
-function lift(f){G.furn=G.furn.filter(q=>q!==f);G.hit=G.hit.filter(m=>m!==f.m);if(f.s)G.solids=G.solids.filter(s=>s!==f.s);kill(f.m);renderer.shadowMap.needsUpdate=true;ui.dirty=1;}
+function placeFurn(k,x,z,r){const m=furnGeo(k).mesh(),b=fbox(k,x,z,r),f={k,x,z,r,m};m.position.set(x,0,z);m.rotation.y=-r*Math.PI/2;f.s=k==='rug'?null:G.solid(b.x0,b.x1,b.z0,b.z1,FURN[k][4]);act(m,()=>`Move the ${FURN[k][0].toLowerCase()} (X to sell back)`,()=>{lift(f);startPlace(k,1);},{furn:f});G.add(m,1);if(k!=='rug')f.c=contact(x,z,b.x1-b.x0,b.z1-b.z0);G.furn.push(f);if(renderer)renderer.shadowMap.needsUpdate=true;return f;}
+function lift(f){G.furn=G.furn.filter(q=>q!==f);G.hit=G.hit.filter(m=>m!==f.m);if(f.s)G.solids=G.solids.filter(s=>s!==f.s);kill(f.m);f.c&&f.c.parent.remove(f.c);renderer.shadowMap.needsUpdate=true;ui.dirty=1;}
 let placing=null;
-function startPlace(k,owned){endPlace();const m=furnGeo(k).mesh(new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.65}),0);scene.add(m);placing={k,m,r:0,owned,ok:false};
+function startPlace(k,owned){endPlace();const m=furnGeo(k).mesh(Q.pbr?new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.65,roughness:.6}):new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.65}),0);scene.add(m);placing={k,m,r:0,owned,ok:false};
   placing.r=((Math.round(P.yaw/(Math.PI/2))*-1)%4+4)%4;}
 function endPlace(refund){if(!placing)return;if(refund&&placing.owned){S.cash+=FURN[placing.k][1];G.spent-=FURN[placing.k][1];say(`Sold back the ${FURN[placing.k][0].toLowerCase()}.`);}kill(placing.m);placing=null;ui.dirty=1;}
